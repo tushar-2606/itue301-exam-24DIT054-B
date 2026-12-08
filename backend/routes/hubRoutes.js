@@ -3,22 +3,41 @@ const mongoose = require("mongoose");
 const Hub = require("../models/Hub");
 const authGuard = require("../middleware/authGuard");
 const authorize = require("../middleware/authorize");
+const { cache, operationalHubsCacheKey } = require("../config/cache");
 
 const router = express.Router();
 const permittedFields = ["name", "city", "pincode", "isOperational"];
 
 router.get("/", async (req, res, next) => {
   try {
+    const cachedHubs = cache.get(operationalHubsCacheKey);
+
+    if (cachedHubs !== undefined) {
+      return res
+        .set("X-Cache", "HIT")
+        .status(200)
+        .json({
+          success: true,
+          message: "Operational hubs retrieved successfully.",
+          data: { hubs: cachedHubs },
+        });
+    }
+
     const hubs = await Hub.find({ isOperational: true })
       .select("-__v")
       .sort({ city: 1, name: 1 })
       .lean();
 
-    return res.status(200).json({
-      success: true,
-      message: "Operational hubs retrieved successfully.",
-      data: { hubs },
-    });
+    cache.set(operationalHubsCacheKey, hubs);
+
+    return res
+      .set("X-Cache", "MISS")
+      .status(200)
+      .json({
+        success: true,
+        message: "Operational hubs retrieved successfully.",
+        data: { hubs },
+      });
   } catch (error) {
     return next(error);
   }
@@ -99,6 +118,8 @@ router.patch("/:id", authGuard, authorize("agent"), async (req, res, next) => {
         message: "Hub not found.",
       });
     }
+
+    cache.del(operationalHubsCacheKey);
 
     return res.status(200).json({
       success: true,

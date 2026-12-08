@@ -2,10 +2,12 @@ const crypto = require("crypto");
 const express = require("express");
 const mongoose = require("mongoose");
 const Hub = require("../models/Hub");
+const Customer = require("../models/Customer");
 const Parcel = require("../models/Parcel");
 const authGuard = require("../middleware/authGuard");
 const authorize = require("../middleware/authorize");
 const validateParcel = require("../middleware/validateParcel");
+const parcelEvents = require("../events/parcelEvents");
 
 const router = express.Router();
 const statusFlow = [
@@ -42,6 +44,15 @@ router.post(
         });
       }
 
+      const customer = await Customer.findById(req.user.id).select("email");
+
+      if (!customer) {
+        return res.status(401).json({
+          success: false,
+          message: "The authenticated customer no longer exists.",
+        });
+      }
+
       const multiplier = serviceType === "express" ? 1.5 : 1;
       const charge = Math.round((50 + 20 * weightKg) * multiplier);
       const trackingId = `SP${Date.now()}${crypto
@@ -57,6 +68,12 @@ router.post(
         weightKg,
         serviceType,
         charge,
+      });
+
+      parcelEvents.emit("parcel-booked", {
+        trackingId: parcel.trackingId,
+        destinationCity: parcel.destinationCity,
+        customerEmail: customer.email,
       });
 
       return res.status(201).json({

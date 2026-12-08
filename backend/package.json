@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
-    "seed": "node seed/seedHubs.js"
+    "seed": "node seed/seedHubs.js",
+    "measure:cache": "node scripts/measureHubCache.js"
   },
   "keywords": [],
   "author": "",

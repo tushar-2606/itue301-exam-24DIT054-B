@@ -6,6 +6,7 @@ const authRoutes = require("./routes/authRoutes");
 const hubRoutes = require("./routes/hubRoutes");
 const parcelRoutes = require("./routes/parcelRoutes");
 const requestLogger = require("./middleware/requestLogger");
+require("./listeners/notificationListener");
 
 const app = express();
 const port = Number(process.env.PORT || 5000);
@@ -51,7 +52,10 @@ app.use((error, req, res, next) => {
     message = "Request body contains invalid JSON.";
   }
 
-  console.error(`[ERROR] ${error.name || "Error"} ${req.method} ${req.originalUrl}`);
+  const requestPath = req.originalUrl.split("?")[0];
+  console.error(
+    `[ERROR] ${error.name || "Error"} ${req.method} ${requestPath}`
+  );
 
   return res.status(statusCode).json({
     success: false,
