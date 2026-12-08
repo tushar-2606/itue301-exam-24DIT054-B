@@ -5,31 +5,80 @@ import { useAuth } from "../context/AuthContext";
 function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("customer");
   const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
   const { login, token, role: authenticatedRole } = useAuth();
   const navigate = useNavigate();
 
   if (token) {
     return (
       <Navigate
-        to={authenticatedRole === "agent" ? "/agent" : "/book"}
+        to={authenticatedRole === "agent" ? "/agent" : "/my-parcels"}
         replace
       />
     );
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
-    if (!email.trim() || !password.trim()) {
-      setError("Enter an email and password to continue.");
+    if (isLoading) {
       return;
     }
 
-    const name = email.split("@")[0].replace(/[._-]/g, " ");
-    login({ name, email }, `demo-${role}-token`, role);
-    navigate(role === "agent" ? "/agent" : "/book");
+    const apiBaseUrl = import.meta.env.VITE_API_URL;
+
+    if (!apiBaseUrl) {
+      setError("Login service is not configured. Please contact support.");
+      return;
+    }
+
+    setError("");
+    setIsLoading(true);
+
+    try {
+      const response = await fetch(
+        `${apiBaseUrl.replace(/\/+$/, "")}/auth/login`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: email.trim(), password }),
+        }
+      );
+
+      let result;
+
+      try {
+        result = await response.json();
+      } catch {
+        setError("The server returned an invalid response. Please try again.");
+        return;
+      }
+
+      if (!response.ok || result.success !== true) {
+        setError(result.message || "Unable to sign in. Please try again.");
+        return;
+      }
+
+      const customer = result.data?.customer;
+      const authToken = result.data?.token;
+
+      if (
+        typeof authToken !== "string" ||
+        !customer ||
+        !["customer", "agent"].includes(customer.role)
+      ) {
+        setError("The login response did not contain a supported account.");
+        return;
+      }
+
+      login(customer, authToken, customer.role);
+      navigate(customer.role === "agent" ? "/agent" : "/my-parcels");
+    } catch {
+      setError("Unable to reach the server. Check your connection and try again.");
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
@@ -53,7 +102,7 @@ function LoginPage() {
         <div className="section-heading">
           <p className="eyebrow">Welcome to SwiftParcel</p>
           <h2>Sign in</h2>
-          <p>Use any email and password for this local demo.</p>
+          <p>Sign in with your SwiftParcel account.</p>
         </div>
 
         <form className="form-stack" onSubmit={handleSubmit}>
@@ -64,7 +113,11 @@ function LoginPage() {
               autoComplete="email"
               placeholder="you@example.com"
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setError("");
+              }}
+              disabled={isLoading}
               required
             />
           </label>
@@ -76,28 +129,28 @@ function LoginPage() {
               autoComplete="current-password"
               placeholder="Enter your password"
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                setError("");
+              }}
+              disabled={isLoading}
               required
             />
           </label>
 
-          <label className="form-field">
-            <span>Sign in as</span>
-            <select value={role} onChange={(event) => setRole(event.target.value)}>
-              <option value="customer">Customer</option>
-              <option value="agent">Delivery agent</option>
-            </select>
-          </label>
-
           {error && <p className="form-error" role="alert">{error}</p>}
 
-          <button className="button button-primary button-full" type="submit">
-            Sign in
+          <button
+            className="button button-primary button-full"
+            type="submit"
+            disabled={isLoading}
+          >
+            {isLoading ? "Signing in..." : "Sign in"}
           </button>
         </form>
 
         <p className="demo-note">
-          Demo only — credentials are not sent to a server.
+          Sign in with your registered SwiftParcel credentials.
         </p>
       </section>
     </main>

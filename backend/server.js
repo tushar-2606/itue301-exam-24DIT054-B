@@ -1,6 +1,7 @@
 require("dotenv").config();
 
 const express = require("express");
+const cors = require("cors");
 const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const hubRoutes = require("./routes/hubRoutes");
@@ -10,6 +11,12 @@ require("./listeners/notificationListener");
 
 const app = express();
 const port = Number(process.env.PORT || 5000);
+
+app.use(
+  cors({
+    origin: "http://localhost:5173",
+  })
+);
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PORT must be an integer between 1 and 65535.");
